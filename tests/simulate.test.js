@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { simulate } from '../src/physics/simulate.js';
+import { simulate, applyGymBounce } from '../src/physics/simulate.js';
 import { BALL_RADIUS, NET_HEIGHT_MEN } from '../src/constants.js';
 
 function launch(pos, speed, azimuthDeg, elevationDeg) {
@@ -40,4 +40,95 @@ test('netClearance is a number for a clear pass and null for a net hit', () => {
   const hit = simulate(launch({ x: -2, y: 2.0, z: 0 }, 20, 0, 0));
   expect(typeof clear.netClearance).toBe('number');
   expect(hit.netClearance).toBeNull();
+});
+
+const MAX_X = 15 - BALL_RADIUS;
+const MAX_Z = 10 - BALL_RADIUS;
+const MAX_Y = 9 - BALL_RADIUS;
+
+test('applyGymBounce returns the original path unchanged when inside the hall', () => {
+  const result = {
+    samples: [
+      { t: 0, pos: { x: -9, y: 2.5, z: 0 }, vel: { x: 15, y: 2, z: 0 } },
+      { t: 0.5, pos: { x: 0, y: 3.0, z: 0 }, vel: { x: 15, y: 0, z: 0 } },
+      { t: 1.0, pos: { x: 7, y: BALL_RADIUS, z: 0 }, vel: { x: 14, y: -5, z: 0 } },
+    ],
+    omega: { x: 0, y: 0, z: 0 },
+    landing: { x: 7, z: 0 },
+    flightTime: 1.0,
+  };
+
+  const bounced = applyGymBounce(result);
+  expect(bounced.samples).toBe(result.samples);
+  expect(bounced.landing).toBe(result.landing);
+  expect(bounced.flightTime).toBe(1.0);
+});
+
+test('applyGymBounce bounces a back-wall shot inside the hall and leaves the original result intact', () => {
+  const result = {
+    samples: [
+      { t: 0, pos: { x: 14.0, y: 3.0, z: 0 }, vel: { x: 25, y: 0, z: 0 } },
+      { t: 0.1, pos: { x: 16.5, y: 2.95, z: 0 }, vel: { x: 25, y: -1, z: 0 } },
+    ],
+    omega: { x: 0, y: 0, z: 10 },
+    landing: { x: 22, z: 0 },
+    flightTime: 0.1,
+  };
+
+  const bounced = applyGymBounce(result);
+  const last = bounced.samples[bounced.samples.length - 1];
+
+  for (let i = 0; i < bounced.samples.length; i++) {
+    const s = bounced.samples[i];
+    expect(Math.abs(s.pos.x)).toBeLessThanOrEqual(MAX_X + 1e-6);
+    expect(Math.abs(s.pos.z)).toBeLessThanOrEqual(MAX_Z + 1e-6);
+    expect(s.pos.y).toBeLessThanOrEqual(MAX_Y + 1e-6);
+    if (i > 0) expect(s.t).toBeGreaterThan(bounced.samples[i - 1].t);
+  }
+
+  expect(last.pos.y).toBeCloseTo(BALL_RADIUS, 3);
+  expect(bounced.landing.x).toBeLessThan(MAX_X);
+  expect(result.landing).toEqual({ x: 22, z: 0 });
+});
+
+test('applyGymBounce bounces a high shot off the ceiling and drops it to the floor', () => {
+  const result = {
+    samples: [
+      { t: 0, pos: { x: 0, y: 8.2, z: 0 }, vel: { x: 5, y: 12, z: 0 } },
+      { t: 0.1, pos: { x: 0.5, y: 9.35, z: 0 }, vel: { x: 5, y: 11, z: 0 } },
+    ],
+    omega: { x: 0, y: 0, z: 0 },
+    landing: { x: 12, z: 0 },
+    flightTime: 0.1,
+  };
+
+  const bounced = applyGymBounce(result);
+  const last = bounced.samples[bounced.samples.length - 1];
+
+  for (const s of bounced.samples) {
+    expect(s.pos.y).toBeLessThanOrEqual(MAX_Y + 1e-6);
+  }
+  expect(last.pos.y).toBeCloseTo(BALL_RADIUS, 3);
+  expect(bounced.flightTime).toBeGreaterThan(0.5);
+});
+
+test('applyGymBounce bounces a wide shot off the side wall', () => {
+  const result = {
+    samples: [
+      { t: 0, pos: { x: 0, y: 3.0, z: 9.2 }, vel: { x: 4, y: 0, z: 18 } },
+      { t: 0.1, pos: { x: 0.4, y: 2.95, z: 11.0 }, vel: { x: 4, y: -1, z: 18 } },
+    ],
+    omega: { x: 0, y: 0, z: 0 },
+    landing: { x: 4, z: 14 },
+    flightTime: 0.1,
+  };
+
+  const bounced = applyGymBounce(result);
+  const last = bounced.samples[bounced.samples.length - 1];
+
+  for (const s of bounced.samples) {
+    expect(Math.abs(s.pos.z)).toBeLessThanOrEqual(MAX_Z + 1e-6);
+  }
+  expect(last.pos.y).toBeCloseTo(BALL_RADIUS, 3);
+  expect(bounced.landing.z).toBeLessThan(MAX_Z);
 });
