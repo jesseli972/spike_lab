@@ -37,5 +37,6 @@ Code uses meters, seconds, kilograms, and radians. The UI shows km/h, degrees, a
 ## Known simplifications
 
 - A touch of the net ends the flight.
+- Contact with any wall or ceiling constitutes the ball as "Out".
 - Spin stays constant for the whole flight.
 - The drag coefficient is constant (it does not depend on speed or air conditions).
