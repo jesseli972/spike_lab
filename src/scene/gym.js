@@ -1,9 +1,9 @@
 import * as THREE from 'three';
+import { HALL_HALF_X, HALL_HALF_Z, HALL_HEIGHT } from '../constants.js';
 
-// The hall matches the 30 x 20 floor that court.js lays down.
-const HALL_LENGTH = 30;
-const HALL_WIDTH = 20;
-const HALL_HEIGHT = 9;
+// The hall matches the floor that court.js lays down.
+const HALL_LENGTH = HALL_HALF_X * 2;
+const HALL_WIDTH = HALL_HALF_Z * 2;
 
 function canvasTexture(width, height, draw) {
   const canvas = document.createElement('canvas');

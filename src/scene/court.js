@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   COURT_LENGTH, COURT_WIDTH, LINE_WIDTH, ATTACK_LINE_DIST, NET_BAND, NET_LENGTH,
-  ANTENNA_ABOVE_NET, POST_OFFSET, POST_HEIGHT,
+  ANTENNA_ABOVE_NET, POST_OFFSET, POST_HEIGHT, HALL_HALF_X, HALL_HALF_Z,
 } from '../constants.js';
 
 const ANTENNA_RADIUS = 0.01;
@@ -17,37 +17,6 @@ function canvasTexture(width, height, draw) {
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
-
-// Wood planks running along the court's length, each with its own tone and a little grain.
-// function woodTexture() {
-//   const texture = canvasTexture(1024, 1024, (ctx, w, h) => {
-//     const plankH = h / 32;
-//     for (let row = 0; row < 32; row++) {
-//       let x = -((row * 197) % 256);
-//       while (x < w) {
-//         const len = 200 + ((row * 73 + x * 31) % 180);
-//         const tone = 0.86 + (((row * 53 + x * 17) % 100) / 100) * 0.22;
-//         ctx.fillStyle = `rgb(${Math.round(198 * tone)}, ${Math.round(150 * tone)}, ${Math.round(92 * tone)})`;
-//         ctx.fillRect(x, row * plankH, len, plankH);
-//         ctx.fillStyle = 'rgba(60, 35, 15, 0.35)';
-//         ctx.fillRect(x, row * plankH, 2, plankH);
-//         x += len;
-//       }
-//       ctx.fillStyle = 'rgba(60, 35, 15, 0.3)';
-//       ctx.fillRect(0, row * plankH, w, 1.5);
-//     }
-//     ctx.strokeStyle = 'rgba(90, 55, 25, 0.06)';
-//     for (let i = 0; i < 500; i++) {
-//       const y = (i * 131) % h;
-//       const x = (i * 389) % w;
-//       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 120, y + ((i % 3) - 1)); ctx.stroke();
-//     }
-//   });
-//   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-//   texture.repeat.set(7.5, 5); // one tile covers 4 m x 4 m of the 30 x 20 floor
-//   texture.anisotropy = 8;
-//   return texture;
-// }
 
 function hash(n) {
   let x = (n ^ 61) ^ (n >>> 16);
@@ -113,7 +82,7 @@ function woodTexture() {
     }
   });
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(3, 2); // one tile covers 10 m x 10 m of the 30 x 20 floor
+  texture.repeat.set(3, 2); // one tile covers 10 m x 10 m of the hall floor
   texture.anisotropy = 8;
   return texture;
 }
@@ -204,7 +173,7 @@ export function createCourt(netHeight) {
     color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
 
-  group.add(flatPlane('floor', 30, 20, 0, 0, 0, floorMat));
+  group.add(flatPlane('floor', HALL_HALF_X * 2, HALL_HALF_Z * 2, 0, 0, 0, floorMat));
   group.add(flatPlane('courtSurface', COURT_LENGTH, COURT_WIDTH, 0, 0.001, 0, surfaceMat));
 
   // Each line's outer edge sits on the court bound; its center is half a line width inside.
@@ -235,17 +204,8 @@ export function createCourt(netHeight) {
     uniforms: netUniforms, vertexShader: NET_VERTEX, fragmentShader: NET_FRAGMENT,
     transparent: true, side: THREE.DoubleSide, depthWrite: false,
   });
-  // Subdivided so the ripple has vertices to move. It casts no shadow: a depth pass would
-  // ignore the shader's holes and draw a solid slab.
-
-
-  // const net = new THREE.Mesh(new THREE.PlaneGeometry(NET_LENGTH, NET_BAND, 96, 12), netMat);
-  // net.rotation.y = Math.PI / 2;
-  // net.position.set(0, netHeight - NET_BAND / 2, 0);
-  // net.name = 'net';
-  // net.onBeforeRender = () => { netUniforms.uTime.value = performance.now() / 1000; };
-  // group.add(net);
-
+  // Subdivided so the ripple has vertices to move. It casts a shadow through a custom depth
+  // material that discards the mesh holes, so the shadow is a grid, not a solid slab.
   const net = new THREE.Mesh(new THREE.PlaneGeometry(NET_LENGTH, NET_BAND, 96, 12), netMat);
   net.rotation.y = Math.PI / 2;
   net.position.set(0, netHeight - NET_BAND / 2, 0);

@@ -1,8 +1,13 @@
 import {
   BALL_RADIUS,
   DRAG_COEFF,
+  HALL_HALF_X,
+  HALL_HALF_Z,
+  HALL_HEIGHT,
   MAX_FLIGHT_TIME,
   PHYSICS_DT,
+  WALL_RESTITUTION,
+  WALL_SPIN_DAMP,
 } from '../constants.js';
 import { launchToState } from './launch.js';
 import { rk4Step } from './integrator.js';
@@ -90,13 +95,6 @@ export function simulate(launch) {
   };
 }
 
-// Matches the 30 x 20 x 9 hall in src/scene/gym.js.
-const HALL_HALF_X = 15;
-const HALL_HALF_Z = 10;
-const HALL_HEIGHT = 9;
-const WALL_RESTITUTION = 0.6;
-const WALL_SPIN_DAMP = 0.5;
-
 function findBoundaryHit(a, b) {
   const maxX = HALL_HALF_X - BALL_RADIUS;
   const maxZ = HALL_HALF_Z - BALL_RADIUS;
@@ -122,6 +120,7 @@ function findBoundaryHit(a, b) {
 
 // Re-simulates the animation path from the first wall/ceiling hit so the ball bounces
 // inside the gym and drops to the floor, leaving simulate()'s unobstructed metrics intact.
+// hitBoundary is true when the ball touched a wall or ceiling (always OUT).
 export function applyGymBounce(result) {
   const { samples } = result;
   let hitIdx = -1;
@@ -136,6 +135,7 @@ export function applyGymBounce(result) {
       samples: result.samples,
       landing: result.landing,
       flightTime: result.flightTime,
+      hitBoundary: false,
     };
   }
 
@@ -191,5 +191,6 @@ export function applyGymBounce(result) {
     samples: displaySamples,
     landing,
     flightTime: displaySamples[displaySamples.length - 1].t,
+    hitBoundary: true,
   };
 }

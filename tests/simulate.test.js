@@ -1,6 +1,8 @@
 import { test, expect } from 'vitest';
 import { simulate, applyGymBounce } from '../src/physics/simulate.js';
-import { BALL_RADIUS, NET_HEIGHT_MEN } from '../src/constants.js';
+import {
+  BALL_RADIUS, NET_HEIGHT_MEN, HALL_HALF_X, HALL_HALF_Z, HALL_HEIGHT,
+} from '../src/constants.js';
 
 function launch(pos, speed, azimuthDeg, elevationDeg) {
   return {
@@ -42,9 +44,25 @@ test('netClearance is a number for a clear pass and null for a net hit', () => {
   expect(hit.netClearance).toBeNull();
 });
 
-const MAX_X = 15 - BALL_RADIUS;
-const MAX_Z = 10 - BALL_RADIUS;
-const MAX_Y = 9 - BALL_RADIUS;
+const MAX_X = HALL_HALF_X - BALL_RADIUS;
+const MAX_Z = HALL_HALF_Z - BALL_RADIUS;
+const MAX_Y = HALL_HEIGHT - BALL_RADIUS;
+
+const KMH = 1 / 3.6;
+
+test('a backspin lob that touches the ceiling reports hitBoundary true', () => {
+  const lob = {
+    ...launch({ x: -12, y: 3.8, z: 0 }, 48 * KMH, 0, 45),
+    spinType: 'back',
+    spinRpm: 600,
+  };
+  expect(applyGymBounce(simulate(lob)).hitBoundary).toBe(true);
+});
+
+test('a float serve stays inside the hall and reports hitBoundary false', () => {
+  const float = launch({ x: -9.5, y: 2.6, z: 0 }, 65 * KMH, 0, 12);
+  expect(applyGymBounce(simulate(float)).hitBoundary).toBe(false);
+});
 
 test('applyGymBounce returns the original path unchanged when inside the hall', () => {
   const result = {
