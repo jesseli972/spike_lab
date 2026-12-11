@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { NET_HEIGHT_MEN, PHYSICS_DT } from './constants.js';
+import { NET_HEIGHT_MEN } from './constants.js';
 import { createCourt } from './scene/court.js';
 import { createGym } from './scene/gym.js';
 import { createBall } from './scene/ball.js';
@@ -8,7 +8,6 @@ import { addLights } from './scene/lights.js';
 import { createTrail } from './scene/trail.js';
 import { createMarker } from './scene/marker.js';
 import { simulate, applyGymBounce } from './physics/simulate.js';
-// import { simulate } from './physics/simulate.js';
 import { createCameraRig } from './cameras/rig.js';
 import { createPanel } from './ui/panel.js';
 import { createReadout } from './ui/readout.js';
@@ -46,40 +45,17 @@ const spinAxis = new THREE.Vector3();
 let spinRate = 0;
 let compare = false;
 
-// function launch(l) {
-//   const result = simulate(l);
-//   // With compare on, the flight being replaced becomes the dim ghost path, fully drawn.
-//   const previous = compare ? playback.result : null;
-//   if (previous) {
-//     ghost.setPath(previous.samples);
-//     ghost.reveal(Infinity);
-//   } else {
-//     ghost.clear();
-//   }
-//   panel.setLandingDiff(previous?.landing && result.landing ? result.landing.x - previous.landing.x : null);
-//   playback.result = result;
-//   playback.time = 0;
-//   playback.playing = true;
-//   trail.setPath(result.samples);
-//   trail.reveal(0);
-//   marker.hide();
-//   readout.clear();
-//   rig.setServerPos(l.pos);
-//   spinAxis.copy(result.omega);
-//   spinRate = spinAxis.length();
-//   if (spinRate > 0) spinAxis.divideScalar(spinRate);
-//   ball.setVisible(true);
-// }
-
 function launch(l) {
-  const result = simulate(l);
-  const display = applyGymBounce(result);
-  result.display = display;
+  const sim = simulate(l);
+  const bounced = applyGymBounce(sim);
+  // Show what the viewer sees: the bounced path, landing and time. Any wall or ceiling touch is OUT.
+  // Peak height and net clearance stay from simulate().
+  const result = { ...sim, ...bounced, outcome: bounced.hitBoundary ? 'out' : sim.outcome };
 
   // With compare on, the flight being replaced becomes the dim ghost path, fully drawn.
   const previous = compare ? playback.result : null;
   if (previous) {
-    ghost.setPath(previous.display.samples);
+    ghost.setPath(previous.samples);
     ghost.reveal(Infinity);
   } else {
     ghost.clear();
@@ -88,7 +64,7 @@ function launch(l) {
   playback.result = result;
   playback.time = 0;
   playback.playing = true;
-  trail.setPath(display.samples);
+  trail.setPath(result.samples);
   trail.reveal(0);
   marker.hide();
   readout.clear();
@@ -137,23 +113,6 @@ const panel = createPanel({
 });
 rig.setServerPos(panel.getLaunch().pos);
 
-// Samples are PHYSICS_DT apart except the last, which sits at the contact point.
-// function positionAt(samples, t) {
-//   const i = Math.min(Math.floor(t / PHYSICS_DT), samples.length - 2);
-//   const a = samples[i];
-//   const b = samples[i + 1];
-//   const span = b.t - a.t;
-//   const f = span > 0 ? Math.min(Math.max((t - a.t) / span, 0), 1) : 1;
-//   return {
-//     pos: {
-//       x: a.pos.x + (b.pos.x - a.pos.x) * f,
-//       y: a.pos.y + (b.pos.y - a.pos.y) * f,
-//       z: a.pos.z + (b.pos.z - a.pos.z) * f,
-//     },
-//     vel: a.vel,
-//   };
-// }
-
 function positionAt(samples, t) {
   let lo = 0;
   let hi = samples.length - 2;
@@ -177,32 +136,9 @@ function positionAt(samples, t) {
 }
 
 // Draws the flight at playback.time; the ball's spin angle follows from the time, so scrubbing works.
-// function step(dt) {
-//   const { result } = playback;
-//   if (!playback.paused) playback.time += dt * playback.timeScale;
-
-//   const done = playback.time >= result.flightTime;
-//   const last = result.samples[result.samples.length - 1];
-//   const s = done ? last : positionAt(result.samples, playback.time);
-//   if (done) playback.time = result.flightTime;
-
-//   spin.setFromAxisAngle(spinAxis, spinRate * playback.time);
-//   ball.setState(s.pos, spin);
-//   trail.reveal(playback.time);
-//   rig.update(dt, s.pos, s.vel);
-//   panel.setPlayback(playback.time, result.flightTime);
-
-//   if (done) {
-//     playback.playing = false;
-//     marker.show(result.landing, result.outcome);
-//     if (result.outcome === 'net') court.userData.hitNet(last.pos);
-//     readout.show(result);
-//   }
-// }
-
 function step(dt) {
   const { result } = playback;
-  const { samples, flightTime, landing } = result.display;
+  const { samples, flightTime, landing } = result;
   if (!playback.paused) playback.time += dt * playback.timeScale;
 
   const done = playback.time >= flightTime;
